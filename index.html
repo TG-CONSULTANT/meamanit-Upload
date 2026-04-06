@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --black: #0a0a0a;
+      --white: #ffffff;
+      --orange: #FF5C00;
+      --orange-light: #FF7A2E;
+      --orange-dim: rgba(255, 92, 0, 0.08);
+      --gray-100: #f5f5f5;
+      --gray-200: #e8e8e8;
+      --gray-400: #aaaaaa;
+      --gray-600: #555555;
+      --green: #16a34a;
+      --green-dim: rgba(22,163,74,0.08);
+    }
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    body { font-family:'Noto Sans Thai',sans-serif; background:var(--white); min-height:100vh; color:var(--black); }
+
+    .header { background:var(--black); padding:20px 20px 18px; display:flex; align-items:center; gap:14px; position:sticky; top:0; z-index:100; }
+    .header-icon { width:44px; height:44px; background:var(--orange); border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .header-icon svg { width:26px; height:26px; fill:white; }
+    .header h1 { font-size:22px; font-weight:700; color:var(--white); letter-spacing:-0.3px; line-height:1.2; }
+    .header h1 span { color:var(--orange); }
+
+    .content { padding:20px 16px 32px; max-width:540px; margin:0 auto; }
+    .field-label { font-size:13px; font-weight:700; color:var(--gray-600); letter-spacing:1.2px; text-transform:uppercase; margin-bottom:8px; }
+    .field-group { margin-bottom:18px; }
+
+    .select-wrapper { position:relative; }
+    .select-wrapper::after { content:''; position:absolute; right:16px; top:50%; transform:translateY(-50%); width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-top:8px solid var(--gray-400); pointer-events:none; }
+    select { width:100%; padding:16px 44px 16px 16px; font-size:18px; font-family:'Noto Sans Thai',sans-serif; font-weight:500; border:2px solid var(--gray-200); border-radius:12px; background:var(--white); color:var(--black); appearance:none; -webkit-appearance:none; cursor:pointer; transition:border-color 0.2s,box-shadow 0.2s; }
+    select:focus { outline:none; border-color:var(--orange); box-shadow:0 0 0 4px rgba(255,92,0,0.1); }
+
+    .scan-btn { width:100%; padding:18px; font-size:19px; font-weight:700; font-family:'Noto Sans Thai',sans-serif; background:var(--black); color:var(--white); border:none; border-radius:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:12px; transition:background 0.2s,transform 0.1s; }
+    .scan-btn:active { transform:scale(0.98); }
+    .scan-btn .scan-icon { width:32px; height:32px; background:var(--orange); border-radius:8px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .scan-btn .scan-icon svg { width:18px; height:18px; stroke:white; fill:none; stroke-width:2; }
+
+    #qr-wrapper { display:none; margin-top:14px; border-radius:14px; overflow:hidden; border:2px solid var(--orange); position:relative; }
+    #qr-reader { width:100%; }
+    #qr-reader__header_message { display:none !important; }
+    #qr-reader__status_span { font-family:'Noto Sans Thai',sans-serif !important; font-size:13px !important; }
+
+    .qr-cancel-btn { width:100%; margin-top:10px; padding:13px; font-size:16px; font-weight:600; font-family:'Noto Sans Thai',sans-serif; background:var(--gray-100); color:var(--gray-600); border:2px solid var(--gray-200); border-radius:10px; cursor:pointer; }
+
+    .order-chip { display:none; align-items:center; gap:10px; background:var(--green-dim); border:2px solid var(--green); border-radius:12px; padding:14px 16px; margin-top:12px; }
+    .order-chip.visible { display:flex; }
+    .order-chip-icon { width:32px; height:32px; background:var(--green); border-radius:8px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .order-chip-icon svg { width:16px; height:16px; stroke:white; fill:none; stroke-width:2.5; }
+    .order-chip-label { font-size:12px; font-weight:700; color:var(--green); letter-spacing:0.8px; text-transform:uppercase; }
+    .order-chip-value { font-size:20px; font-weight:900; color:var(--black); }
+    .order-chip-customer { font-size:14px; color:var(--gray-600); font-weight:500; }
+    .chip-rescan { margin-left:auto; font-size:13px; font-weight:700; color:var(--orange); cursor:pointer; padding:6px 10px; background:var(--orange-dim); border-radius:8px; border:none; font-family:'Noto Sans Thai',sans-serif; }
+
+    .divider { height:1px; background:var(--gray-200); margin:22px 0; }
+    .table-header-row { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+    .badge { background:var(--orange); color:white; font-size:12px; font-weight:700; padding:3px 10px; border-radius:20px; display:none; }
+    .badge.visible { display:inline-block; }
+
+    .order-list { display:flex; flex-direction:column; gap:10px; }
+    .order-card { display:flex; align-items:center; gap:14px; background:var(--gray-100); border-radius:12px; padding:14px 16px; cursor:pointer; transition:background 0.15s,transform 0.1s; border:2px solid transparent; -webkit-user-select:none; user-select:none; }
+    .order-card:active { transform:scale(0.98); }
+    .order-card.checked { background:var(--orange-dim); border-color:var(--orange); }
+    .custom-checkbox { width:28px; height:28px; border-radius:8px; border:2.5px solid var(--gray-400); background:white; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s; }
+    .order-card.checked .custom-checkbox { background:var(--orange); border-color:var(--orange); }
+    .custom-checkbox svg { width:16px; height:16px; stroke:white; stroke-width:3; fill:none; opacity:0; transition:opacity 0.15s; }
+    .order-card.checked .custom-checkbox svg { opacity:1; }
+    .order-info { flex:1; min-width:0; }
+    .order-product { font-size:18px; font-weight:600; color:var(--black); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .order-card.checked .order-product { color:var(--orange); }
+    .qty-pill { background:var(--white); border:2px solid var(--gray-200); color:var(--black); font-size:16px; font-weight:700; padding:6px 14px; border-radius:20px; white-space:nowrap; flex-shrink:0; transition:all 0.15s; }
+    .order-card.checked .qty-pill { background:var(--orange); border-color:var(--orange); color:white; }
+
+    .empty-state { text-align:center; padding:36px 20px; color:var(--gray-400); }
+    .empty-state svg { width:52px; height:52px; stroke:var(--gray-200); fill:none; stroke-width:1.5; margin-bottom:14px; }
+    .empty-state p { font-size:16px; font-weight:500; }
+
+    textarea { width:100%; padding:14px 16px; font-size:17px; font-family:'Noto Sans Thai',sans-serif; font-weight:400; border:2px solid var(--gray-200); border-radius:12px; background:var(--white); color:var(--black); resize:none; min-height:100px; transition:border-color 0.2s,box-shadow 0.2s; }
+    textarea::placeholder { color:var(--gray-400); }
+    textarea:focus { outline:none; border-color:var(--orange); box-shadow:0 0 0 4px rgba(255,92,0,0.1); }
+
+    .btn { width:100%; padding:20px; font-size:20px; font-weight:700; font-family:'Noto Sans Thai',sans-serif; color:var(--white); background:var(--black); border:none; border-radius:14px; cursor:pointer; transition:background 0.2s,transform 0.1s; margin-top:24px; display:flex; align-items:center; justify-content:center; gap:10px; letter-spacing:-0.2px; }
+    .btn:active:not(:disabled) { transform:scale(0.98); background:#1a1a1a; }
+    .btn:disabled { opacity:0.5; cursor:not-allowed; }
+    .btn-icon { width:24px; height:24px; background:var(--orange); border-radius:6px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .btn-icon svg { width:14px; height:14px; stroke:white; fill:none; stroke-width:2.5; }
+
+    .spinner { width:20px; height:20px; border:2.5px solid rgba(255,255,255,0.3); border-top-color:white; border-radius:50%; animation:spin 0.7s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    .count-bar { background:var(--black); color:var(--white); border-radius:10px; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; margin-top:14px; opacity:0; transform:translateY(6px); transition:opacity 0.2s,transform 0.2s; pointer-events:none; }
+    .count-bar.visible { opacity:1; transform:translateY(0); pointer-events:auto; }
+    .count-bar-text { font-size:15px; font-weight:600; }
+    .count-bar-num { font-size:22px; font-weight:900; color:var(--orange); }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-icon">
+    <svg viewBox="0 0 24 24"><path d="M1 3h15v13H1zM16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5" fill="white"/><circle cx="18.5" cy="18.5" r="2.5" fill="white"/></svg>
+  </div>
+  <h1>บันทึกเอาของ<span>ขึ้นรถ</span></h1>
+</div>
+
+<div class="content">
+
+  <div class="field-group">
+    <div class="field-label">ผู้บันทึก</div>
+    <div class="select-wrapper">
+      <select id="recorder">
+        <option value="">เลือกผู้บันทึก</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="field-group">
+    <div class="field-label">ใบสั่งผลิต</div>
+    <button class="scan-btn" id="scanBtn" onclick="startScan()">
+      <div class="scan-icon">
+        <svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg>
+      </div>
+      สแกน QR Code
+    </button>
+    <div id="qr-wrapper">
+      <div id="qr-reader"></div>
+    </div>
+    <button class="qr-cancel-btn" id="cancelBtn" style="display:none" onclick="stopScan()">✕ ยกเลิกสแกน</button>
+    <div class="order-chip" id="orderChip">
+      <div class="order-chip-icon">
+        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <div>
+        <div class="order-chip-label">เลขออเดอร์</div>
+        <div class="order-chip-value" id="chipOrderId">—</div>
+        <div class="order-chip-customer" id="chipCustomer"></div>
+      </div>
+      <button class="chip-rescan" onclick="rescan()">สแกนใหม่</button>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="table-header-row">
+    <div class="field-label" style="margin:0">รายการสินค้า</div>
+    <div class="badge" id="itemBadge">0 รายการ</div>
+  </div>
+
+  <div id="orderList">
+    <div class="empty-state">
+      <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+      <p>สแกน QR Code เพื่อดูรายการ</p>
+    </div>
+  </div>
+
+  <div class="count-bar" id="countBar">
+    <span class="count-bar-text">รายการที่เลือก</span>
+    <span class="count-bar-num" id="countNum">0</span>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="field-group">
+    <div class="field-label">หมายเหตุ</div>
+    <textarea id="remark" placeholder="ระบุหมายเหตุ (ถ้ามี)"></textarea>
+  </div>
+
+  <button class="btn" id="saveBtn" onclick="save()">
+    <div class="btn-icon">
+      <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+    </div>
+    <span id="btnText">บันทึกขึ้นรถ</span>
+  </button>
+
+</div>
+
+<script>
+  // ======================================================
+  // 🔧 ใส่ URL ของ GAS Web App ที่ Deploy แล้วตรงนี้
+  // ======================================================
+  const GAS_URL = "https://script.google.com/macros/s/AKfycbyvmQAJezGuXP4r5Ihp2iccpuC7yOIazmBYYDK_eiXO3iome8bmWt5Bp7j6AjI2Eh8Y/exec";
+
+  let orders = [];
+  let currentOrderId = "";
+  let currentCustomer = "";
+  let html5QrCode = null;
+
+  // ── API helpers ──
+  async function apiGet(action, params = {}) {
+    const url = new URL(GAS_URL);
+    url.searchParams.set("action", action);
+    Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+    const res = await fetch(url.toString());
+    return res.json();
+  }
+
+  async function apiPost(action, data) {
+    const res = await fetch(GAS_URL, {
+      method: "POST",
+      body: JSON.stringify({ action, data }),
+    });
+    return res.json();
+  }
+
+  // ── Init ──
+  async function init() {
+    try {
+      const data = await apiGet("getInitData");
+      const recorderSelect = document.getElementById('recorder');
+      data.recorders.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v; opt.textContent = v;
+        recorderSelect.appendChild(opt);
+      });
+    } catch (e) {
+      alert("โหลดข้อมูลไม่ได้: " + e.message);
+    }
+  }
+
+  init();
+
+  // ── QR SCAN ──
+  function startScan() {
+    document.getElementById('scanBtn').style.display = 'none';
+    document.getElementById('qr-wrapper').style.display = 'block';
+    document.getElementById('cancelBtn').style.display = 'block';
+    document.getElementById('orderChip').classList.remove('visible');
+
+    html5QrCode = new Html5Qrcode("qr-reader");
+    html5QrCode.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 250, height: 250 } },
+      onScanSuccess,
+      () => {}
+    ).catch(err => {
+      alert("ไม่สามารถเปิดกล้องได้: " + err);
+      stopScan();
+    });
+  }
+
+  function stopScan() {
+    if (html5QrCode) {
+      html5QrCode.stop().then(() => {
+        html5QrCode.clear();
+        html5QrCode = null;
+      }).catch(() => {});
+    }
+    document.getElementById('qr-wrapper').style.display = 'none';
+    document.getElementById('cancelBtn').style.display = 'none';
+    document.getElementById('scanBtn').style.display = 'flex';
+  }
+
+  async function onScanSuccess(decodedText) {
+    stopScan();
+    const orderId = decodedText.trim();
+    currentOrderId = orderId;
+
+    document.getElementById('chipOrderId').textContent = orderId;
+    document.getElementById('chipCustomer').textContent = '';
+    document.getElementById('orderChip').classList.add('visible');
+    document.getElementById('orderList').innerHTML = '<div class="empty-state"><p>⏳ กำลังโหลด...</p></div>';
+    document.getElementById('itemBadge').className = 'badge';
+
+    try {
+      const data = await apiGet("getOrdersByOrderId", { orderId });
+      showOrders(data);
+    } catch (e) {
+      alert("เกิดข้อผิดพลาด: " + e.message);
+    }
+  }
+
+  function rescan() {
+    document.getElementById('orderChip').classList.remove('visible');
+    currentOrderId = ""; currentCustomer = ""; orders = [];
+    document.getElementById('orderList').innerHTML = `
+      <div class="empty-state">
+        <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        <p>สแกน QR Code เพื่อดูรายการ</p>
+      </div>`;
+    document.getElementById('itemBadge').className = 'badge';
+    updateCountBar();
+    startScan();
+  }
+
+  // ── SHOW ORDERS ──
+  function showOrders(data) {
+    currentCustomer = data.customer;
+    document.getElementById('chipCustomer').textContent = data.customer ? '👤 ' + data.customer : '';
+    orders = data.items;
+
+    const list = document.getElementById('orderList');
+    const badge = document.getElementById('itemBadge');
+
+    if (data.items.length === 0) {
+      list.innerHTML = `
+        <div class="empty-state">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <p>ไม่พบรายการสำหรับออเดอร์นี้</p>
+        </div>`;
+      badge.className = 'badge';
+      updateCountBar();
+      return;
+    }
+
+    badge.textContent = data.items.length + ' รายการ';
+    badge.className = 'badge visible';
+    list.innerHTML = '<div class="order-list" id="orderCards"></div>';
+    const container = document.getElementById('orderCards');
+
+    data.items.forEach((d, i) => {
+      const card = document.createElement('div');
+      card.className = 'order-card';
+      card.dataset.index = i;
+      card.innerHTML = `
+        <div class="custom-checkbox">
+          <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <div class="order-info">
+          <div class="order-product">${d.product}</div>
+        </div>
+        <div class="qty-pill">${d.qty}</div>`;
+      card.addEventListener('click', () => toggleCard(card));
+      container.appendChild(card);
+    });
+
+    updateCountBar();
+  }
+
+  function toggleCard(card) {
+    card.classList.toggle('checked');
+    updateCountBar();
+  }
+
+  function updateCountBar() {
+    const checked = document.querySelectorAll('.order-card.checked').length;
+    document.getElementById('countNum').textContent = checked;
+    document.getElementById('countBar').classList.toggle('visible', checked > 0);
+  }
+
+  // ── SAVE ──
+  async function save() {
+    const recorderValue = document.getElementById('recorder').value;
+    if (!recorderValue) { alert('กรุณาเลือกผู้บันทึก'); return; }
+    if (!currentOrderId) { alert('กรุณาสแกน QR Code ก่อน'); return; }
+
+    const items = [];
+    document.querySelectorAll('.order-card.checked').forEach(card => {
+      items.push(orders[card.dataset.index]);
+    });
+    if (items.length === 0) { alert('กรุณาเลือกรายการที่ขึ้นรถแล้ว'); return; }
+
+    const saveBtn = document.getElementById('saveBtn');
+    const btnText = document.getElementById('btnText');
+    saveBtn.disabled = true;
+    saveBtn.querySelector('.btn-icon').style.display = 'none';
+    btnText.innerHTML = '<div class="spinner"></div>';
+
+    try {
+      await apiPost("saveLoading", {
+        recorder: recorderValue,
+        customer: currentCustomer,
+        orderId: currentOrderId,
+        remark: document.getElementById('remark').value,
+        items
+      });
+
+      btnText.textContent = '✓ บันทึกสำเร็จ';
+      setTimeout(() => {
+        alert('บันทึกข้อมูลเรียบร้อย');
+        document.getElementById('orderChip').classList.remove('visible');
+        document.getElementById('orderList').innerHTML = `
+          <div class="empty-state">
+            <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+            <p>สแกน QR Code เพื่อดูรายการ</p>
+          </div>`;
+        document.getElementById('remark').value = '';
+        document.getElementById('itemBadge').className = 'badge';
+        document.getElementById('countBar').classList.remove('visible');
+        currentOrderId = ""; currentCustomer = ""; orders = [];
+        saveBtn.disabled = false;
+        saveBtn.querySelector('.btn-icon').style.display = 'flex';
+        btnText.textContent = 'บันทึกขึ้นรถ';
+      }, 800);
+
+    } catch (e) {
+      alert('เกิดข้อผิดพลาด: ' + e.message);
+      saveBtn.disabled = false;
+      saveBtn.querySelector('.btn-icon').style.display = 'flex';
+      btnText.textContent = 'บันทึกขึ้นรถ';
+    }
+  }
+</script>
+</body>
+</html>
